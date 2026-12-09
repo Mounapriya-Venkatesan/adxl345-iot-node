@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install MQTT broker
+        run: sudo apt-get update && sudo apt-get install -y mosquitto
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Build firmware (both releases, -Werror) and run C unit tests
+        run: make -C firmware && make -C firmware test
+      - name: Integration suite, release 1.1
+        run: python -m vibnode suite --fw 1.1 --gw 1.1 --out results/fixed
+      - name: pytest (unit + end-to-end, baseline defects reproduced)
+        run: python -m pytest -q
