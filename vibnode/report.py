@@ -208,8 +208,6 @@ def main():
     for k in CONFIGS:      # keep the repo small: traces are regenerated on every run
         for f in (res_dir / k).glob("trace_*.csv"):
             f.unlink()
-        for f in (res_dir / k).glob("mosquitto.conf"):
-            f.unlink()
     write_report(results, rows, docs)
     print(f"Report written to {docs / 'test_report.md'}")
     return results

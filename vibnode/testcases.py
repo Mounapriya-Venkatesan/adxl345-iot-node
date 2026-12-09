@@ -330,9 +330,9 @@ def tc11_mqtt(fw: str, gw: str, out: Path) -> TCResult:
         r.checks.append("Skipped: paho-mqtt not installed")
         return r
     port = _free_port()
-    cfg = out / "mosquitto.conf"
-    cfg.write_text(f"listener {port} 127.0.0.1\nallow_anonymous true\n")
-    proc = subprocess.Popen([broker, "-c", str(cfg.resolve())], stdout=subprocess.PIPE,
+    # No config file: mosquitto 2.x then listens on localhost only, anonymous
+    # (Ubuntu's AppArmor profile blocks config files outside /etc/mosquitto).
+    proc = subprocess.Popen([broker, "-p", str(port)], stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT)
     try:
         if not _wait_for_port(port, proc, timeout=10.0):

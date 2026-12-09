@@ -4,4 +4,3 @@ __pycache__/
 .pytest_cache/
 results/
 docs/results/*/trace_*.csv
-docs/results/*/mosquitto.conf
