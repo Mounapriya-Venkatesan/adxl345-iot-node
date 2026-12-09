@@ -305,6 +305,19 @@ def _free_port() -> int:
         return sock.getsockname()[1]
 
 
+def _wait_for_port(port: int, proc, timeout: float) -> bool:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            return False
+        with socket.socket() as sock:
+            sock.settimeout(0.2)
+            if sock.connect_ex(("127.0.0.1", port)) == 0:
+                return True
+        time.sleep(0.1)
+    return False
+
+
 def tc11_mqtt(fw: str, gw: str, out: Path) -> TCResult:
     r = TCResult("TC-11", "Cloud publish over MQTT", ["SYS-10"], None)
     broker = shutil.which("mosquitto")
@@ -319,17 +332,18 @@ def tc11_mqtt(fw: str, gw: str, out: Path) -> TCResult:
     port = _free_port()
     cfg = out / "mosquitto.conf"
     cfg.write_text(f"listener {port} 127.0.0.1\nallow_anonymous true\n")
-    proc = subprocess.Popen([broker, "-c", str(cfg)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen([broker, "-c", str(cfg.resolve())], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT)
     try:
+        if not _wait_for_port(port, proc, timeout=10.0):
+            out_txt = proc.stdout.read().decode(errors="replace") if proc.poll() is not None else ""
+            r.passed = False
+            r.checks.append(f"MQTT broker did not start on port {port}: {out_txt.strip()[-300:] or 'no output'}")
+            return r
         received = []
         sub = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="tc11-sub")
         sub.on_message = lambda c, u, msg: received.append((msg.topic, json.loads(msg.payload)))
-        for _ in range(50):
-            try:
-                sub.connect("127.0.0.1", port)
-                break
-            except OSError:
-                time.sleep(0.1)
+        sub.connect("127.0.0.1", port)
         sub.subscribe("vibnode/+/telemetry", qos=1)
         sub.loop_start()
         time.sleep(0.3)
